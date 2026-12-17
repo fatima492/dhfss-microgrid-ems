@@ -53,9 +53,11 @@ def _grid(ax, axis="y"):
     ax.grid(True, axis=axis, color=GRID, linewidth=0.6); ax.set_axisbelow(True)
 
 
-def _save(fig, name):
-    """Save as 300-dpi PNG (journal submission format)."""
-    fig.savefig(os.path.join(FIG, name), dpi=300, facecolor="white"); plt.close(fig)
+def _save(fig, name, dpi=None):
+    """Save as PNG (journal submission format): 300 dpi, or 600 dpi for the text-heavy ranks figure."""
+    if dpi is None:
+        dpi = 600 if name.startswith("fig_drivers") else 300
+    fig.savefig(os.path.join(FIG, name), dpi=dpi, facecolor="white"); plt.close(fig)
 
 
 def fig_inputs():
@@ -188,7 +190,7 @@ def _drivers_rows():
     def add(group, label, Q):
         rows.append((group, label, _rank_row(Q)))
     cv = pd.read_csv(os.path.join(RES, "criterion_variants.csv"))
-    short = {0: "Baseline ($C_1$\u2013$C_6$, equal weights)", 1: "First-submission $C_1$\u2013$C_5$", 2: "$C_2$ end-use service, no $C_6$",
+    short = {0: "Baseline ($C_1$\u2013$C_6$, equal weights)", 1: "$C_1$\u2013$C_5$ (no comfort criterion)", 2: "$C_2$ end-use service, no $C_6$",
              3: "$C_2$ end-use service and $C_6$", 4: "$C_6$ with $\\delta=0$", 5: "$C_6$ with $\\delta=1$", 6: "$C_1$ total cost",
              7: "$C_1$ incl. unserved-energy penalty", 8: "$C_1$ linear-clipped", 9: "$C_4$ counts grid-charged storage",
              10: "Penalty in $C_1$ and local $C_4$"}
@@ -244,7 +246,9 @@ def _drivers_rows():
     return rows
 
 
-def _drivers_panel(ax, rows):
+def _drivers_panel(ax, rows, base, fs=8.0):
+    """One column of the ranks figure (Revision 2: larger type, baseline row marked, changed ranks outlined)."""
+    from matplotlib.patches import Rectangle
     disp_labels, disp_vals, is_head = [], [], []
     prev = None
     for g, l, r in rows:
@@ -259,35 +263,54 @@ def _drivers_panel(ax, rows):
             continue
         for j in range(NP):
             v = M[i, j]
-            ax.text(j, i, "–" if np.isnan(v) else f"{int(v)}", ha="center", va="center", fontsize=6.3,
+            changed = (np.isnan(v) != np.isnan(base[j])) or (not np.isnan(v) and v != base[j])
+            ax.text(j, i, "\u2013" if np.isnan(v) else f"{int(v)}", ha="center", va="center", fontsize=fs,
+                    fontweight=("bold" if changed else "normal"),
                     color=("white" if (not np.isnan(v) and v <= 3) else INK))
-    ax.set_xticks(range(NP)); ax.set_xticklabels([SYM[a] for a in POL], fontsize=8); ax.xaxis.tick_top()
-    ax.set_yticks(range(len(disp_labels))); ax.set_yticklabels(disp_labels, fontsize=6.3)
-    for tl, hd in zip(ax.get_yticklabels(), is_head):
+            if changed:
+                ax.add_patch(Rectangle((j - 0.44, i - 0.40), 0.88, 0.80, fill=False, edgecolor="#eb6834", linewidth=1.3))
+    ax.set_xticks(range(NP)); ax.set_xticklabels([SYM[a] for a in POL], fontsize=fs + 1); ax.xaxis.tick_top()
+    ax.set_yticks(range(len(disp_labels))); ax.set_yticklabels(disp_labels, fontsize=fs)
+    for tl, hd, lab in zip(ax.get_yticklabels(), is_head, disp_labels):
         if hd:
-            tl.set_fontweight("bold"); tl.set_color(INK)
+            tl.set_fontweight("bold"); tl.set_color(INK); tl.set_fontsize(fs + 0.5)
+        elif lab.startswith("Baseline"):
+            tl.set_fontweight("bold")
+    for i, hd in enumerate(is_head):
+        if hd and i > 0:
+            ax.axhline(i - 0.5, color=INK2, linewidth=0.5, xmin=-0.0, xmax=1.0)
     for s_ in ax.spines.values():
         s_.set_visible(False)
-    ax.tick_params(length=0)
+    ax.tick_params(length=0, pad=3)
+    ax.set_xlim(-0.5, NP - 0.5); ax.set_ylim(M.shape[0] - 0.5, -0.5)
+
+
+# groups shown in part (a) of Figure 10; the remaining groups form part (b)
+DRIVERS_PART_A = ["Criteria and comfort", "Leave one criterion out", "Requirement (constraint)",
+                  "Criterion weights", "Temporal weights", "Hesitancy (HFE construction)"]
 
 
 def fig_drivers():
+    """Figure 10 in two parts sized for the printed text width (5.15 in), so that no type is
+    reduced on printing (Revision 2, Reviewer 3, comment 2). Cells whose rank differs from the
+    baseline are outlined and set in bold."""
+    from matplotlib.patches import Patch, Rectangle
     rows = _drivers_rows()
-    groups = list(dict.fromkeys(g for g, _, _ in rows))
-    # split into two columns of similar height without breaking a group
-    sizes = {g: 1 + sum(1 for x in rows if x[0] == g) for g in groups}
-    tot = sum(sizes.values()); acc = 0; left = []
-    for g in groups:
-        if acc + sizes[g] / 2 <= tot / 2:
-            left.append(g); acc += sizes[g]
-    r1 = [x for x in rows if x[0] in left]; r2 = [x for x in rows if x[0] not in left]
-    n = max(len(r1) + len(left), len(r2) + len(groups) - len(left))
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 0.112 * n + 0.7))
-    _drivers_panel(axes[0], r1); _drivers_panel(axes[1], r2)
-    for ax, rr in zip(axes, (r1, r2)):
-        k = len(rr) + len(dict.fromkeys(g for g, _, _ in rr))
-        ax.set_ylim(n - 0.5, -0.5)
-    fig.tight_layout(w_pad=0.6); _save(fig, "fig_drivers.png")
+    base = rows[0][2]
+    parts = {"a": [x for x in rows if x[0] in DRIVERS_PART_A], "b": [x for x in rows if x[0] not in DRIVERS_PART_A]}
+    for key, rr in parts.items():
+        n = len(rr) + len(dict.fromkeys(g for g, _, _ in rr))
+        H = 0.118 * n + 0.80                       # rows + column labels (top) + legend (bottom), inches
+        fig = plt.figure(figsize=(5.15, H))
+        ax = fig.add_axes([0.50, 0.47 / H, 0.49, 0.118 * n / H])
+        _drivers_panel(ax, rr, base)
+        fig.text(0.0, 1 - 0.16 / H, f"({key})", fontsize=10, fontweight="bold", ha="left", va="center")
+        cmap_cols = ["#123f75", "#2a78d6", "#6fa6e6", "#9cc3ee", "#cfe1f6", "#f3f7fc"]
+        handles = [Patch(facecolor=c, edgecolor=INK2, linewidth=0.3, label=f"{k + 1}") for k, c in enumerate(cmap_cols)]
+        handles.append(Rectangle((0, 0), 1, 1, fill=False, edgecolor="#eb6834", linewidth=1.3, label="differs from baseline"))
+        fig.legend(handles=handles, loc="lower center", ncol=7, fontsize=7.5, handlelength=1.1, columnspacing=0.8,
+                   handletextpad=0.4, bbox_to_anchor=(0.5, 0.02 / H), title="Rank (1 = best)", title_fontsize=7.5)
+        _save(fig, f"fig_drivers_{key}.png")
 
 
 def fig_coupling(cells, risk):

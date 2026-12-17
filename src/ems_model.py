@@ -206,7 +206,7 @@ def lp_benchmark(df: pd.DataFrame, p: dict, has_bat=True, has_dr=True, label="L4
 
 # ---------------------------------------------------------------- criteria
 CRITERIA = ["C1", "C2", "C3", "C4", "C5", "C6"]
-CRITERIA_V1 = ["C1", "C2", "C3", "C4", "C5"]          # five-criterion specification of the first submission
+CRITERIA_V1 = ["C1", "C2", "C3", "C4", "C5"]          # five-criterion specification without the comfort criterion C6
 CRIT_NAMES = {"C1": "Cost efficiency (per served kWh)", "C2": "Supply reliability (involuntary)",
               "C3": "Renewable self-consumption", "C4": "Renewable-origin supply share",
               "C5": "Peak grid-import headroom", "C6": "Demand-side comfort"}

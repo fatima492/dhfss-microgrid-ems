@@ -16,6 +16,12 @@ Revision (November 2026), in response to the reviewers:
 * comparison with conventional crisp MCDM methods                                      [R3.1]
 * joint sensitivity analysis and preference regions                                     [R3.5]
 * second site with measured household load and PV (Sydney, Ausgrid)                    [R3.4]
+
+Revision 2 (December 2026), in response to the second round:
+* Figure 10 redrawn in two parts at the printed text width (fig_drivers_a/b.png)      [R3.2]
+* five-fold cross-validated accuracy of the classification tree; winner shares with and
+  without a reliability requirement (summary.json -> joint_tree, joint_winner_share_*)   [R3.1]
+* exact bin edges in the labels of the conditional winner shares (Table S12)           [Editor]
 """
 from __future__ import annotations
 
@@ -250,7 +256,7 @@ def section_criteria(R):
     rows = []
     variants = [
         ("Baseline: $C_1$--$C_6$ ($C_2$ supply reliability, $C_6$ comfort with $\\delta=0.5$)", CR),
-        ("First-submission specification: $C_1$--$C_5$ (no comfort criterion)", M.CRITERIA_V1),
+        ("Five-criterion specification: $C_1$--$C_5$ (no comfort criterion)", M.CRITERIA_V1),
         ("$C_2$ end-use service ratio (counts forgone curtailment), no $C_6$", ["C1", "C2_svc", "C3", "C4", "C5"]),
         ("$C_2$ end-use service ratio and $C_6$", ["C1", "C2_svc", "C3", "C4", "C5", "C6"]),
         ("$C_6$ with $\\delta=0$ (forgone energy only)", ["C1", "C2", "C3", "C4", "C5", "C6_forgone"]),
@@ -788,7 +794,7 @@ def section_joint(R, X, S):
             "w_C1": [0, 0.1, 0.2, 0.3, 1.0], "beta": [0, 1, 2, 3]}
     cond = {}
     for f_, edges in bins.items():
-        cut = pd.cut(feat[f_], edges, include_lowest=True)
+        cut = pd.cut(feat[f_], edges, include_lowest=True, precision=4)   # Revision 2: exact bin edges in the labels
         cond[f_] = (feat.groupby(cut, observed=True)["winner"].value_counts(normalize=True).unstack(fill_value=0)
                     .reindex(columns=A + ["none"], fill_value=0).round(3))
         cond[f_].to_csv(os.path.join(RES, f"joint_conditional_{f_}.csv"))
@@ -798,11 +804,21 @@ def section_joint(R, X, S):
     Xf = feat.drop(columns=["winner"]).to_numpy(); yf = feat["winner"].to_numpy()
     tree = DecisionTreeClassifier(max_depth=4, min_samples_leaf=400, random_state=SEED).fit(Xf, yf)
     acc = float(tree.score(Xf, yf))
+    # Revision 2 (Reviewer 3, comment 1): out-of-sample accuracy of the tree rules, five-fold stratified CV
+    from sklearn.model_selection import StratifiedKFold, cross_val_score
+    cv_acc = cross_val_score(DecisionTreeClassifier(max_depth=4, min_samples_leaf=400, random_state=SEED), Xf, yf,
+                             cv=StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED))
     rules = export_text(tree, feature_names=list(feat.columns[:-1]), decimals=3, show_weights=False)
     with open(os.path.join(RES, "joint_tree.txt"), "w", encoding="utf-8") as fh:
-        fh.write(rules + f"\naccuracy {acc:.4f}\n")
+        fh.write(rules + f"\naccuracy {acc:.4f}\ncv_accuracy_5fold {cv_acc.mean():.4f} (sd {cv_acc.std():.4f})\n")
     imp_ = dict(zip(feat.columns[:-1], np.round(tree.feature_importances_, 4)))
-    OUT["joint_tree"] = {"accuracy": acc, "importance": imp_, "rules": rules}
+    OUT["joint_tree"] = {"accuracy": acc, "cv_accuracy_mean": float(cv_acc.mean()), "cv_accuracy_sd": float(cv_acc.std()),
+                         "importance": imp_, "rules": rules}
+    # winner shares with and without a reliability requirement (dependence on the assumed distributions)
+    OUT["joint_winner_share_no_requirement"] = (feat.loc[feat.reliability_req == 0, "winner"].value_counts(normalize=True)
+                                                .reindex(A + ["none"]).fillna(0).round(4).to_dict())
+    OUT["joint_winner_share_with_requirement"] = (feat.loc[feat.reliability_req > 0, "winner"].value_counts(normalize=True)
+                                                  .reindex(A + ["none"]).fillna(0).round(4).to_dict())
     leaves = []
     tr = tree.tree_; fn = list(feat.columns[:-1])
 

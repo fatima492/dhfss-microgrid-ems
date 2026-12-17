@@ -1,8 +1,19 @@
-# Reproducibility bundle (Revision 1)
+# Reproducibility bundle (Revision 2)
 
-Code, data and outputs for *Selecting energy-management policies for a grid-limited residential microgrid with coupling-aware multi-period hesitant fuzzy decision analysis* (revised manuscript, November 2026).
+Code, data and outputs for *Selecting energy-management policies for a grid-limited residential microgrid with coupling-aware multi-period hesitant fuzzy decision analysis* (revised manuscript, Revision 2, December 2026; Revision 1, November 2026).
 
 Every number, table and figure in the revised paper and in the revised Supplementary Information is produced by `run_all.py` from the three data files in `data/`, with fixed random seeds (`SEED = 2026`).
+
+## What changed in Revision 2
+
+| Comment | Change in the code | Main outputs |
+|---|---|---|
+| R3.2 (readability of Figure 10) | `fig_drivers` in `src/figures.py` draws the ranks figure in two parts at the printed text width (5.15 in), with 8-pt type, outlined cells where a rank differs from the baseline, a legend, and 600 dpi | `figures/fig_drivers_a.png`, `figures/fig_drivers_b.png` (replace `fig_drivers.png`) |
+| R3.1 (Monte Carlo assumptions, approximate tree rules) | `section_joint` in `run_all.py` adds the five-fold stratified cross-validated accuracy of the depth-4 tree and the winner shares with and without a reliability requirement | `summary.json` → `joint_tree` (`cv_accuracy_mean`, `cv_accuracy_sd`), `joint_winner_share_no_requirement`, `joint_winner_share_with_requirement`; `joint_tree.txt` |
+| Proofreading | The variant label "First-submission specification" is now "Five-criterion specification" (no comfort criterion) in `run_all.py`, `src/figures.py` and the result files; values unchanged | `criterion_variants.csv`, `tables/criterion_variants.tex`, `summary.json`, Figure 10 |
+| Editor (accuracy) | Bin labels of the conditional winner shares are written with their exact edges (98.75 %, 99.75 %); the shares themselves are unchanged | `joint_conditional_*.csv`, `tables/joint_conditional.tex` (Table S12) |
+
+No other code, data or result changed. The full pipeline (`python run_all.py --skip-gsa`) was re-run with the Revision 2 code to confirm that it reproduces the results reported in the paper.
 
 ## What changed in Revision 1
 
@@ -16,7 +27,7 @@ Every number, table and figure in the revised paper and in the revised Supplemen
 | R3.5 (joint sensitivity) | Preference map grid limit × tariff ratio with re-tuning; 20,000-draw joint Monte Carlo of the decision parameters with a classification tree (`section_preference_map`, `section_joint`) | `preference_map.csv`, `joint_mc.csv`, `joint_tree.txt`, `tables/joint_tree.tex`, `figures/fig_joint.png` |
 | R2.6 (implied agreement) | Column stating which operator–method agreements follow from the theory | `tables/operators_ranks.tex` |
 | R1.2 (DR reference price) | Unchanged code; `summary.json` → `pibar_*` documents the duration-weighted mean tariff used by `dr_fraction` | `summary.json` |
-| R1.5 (Figure 9) | The ranks figure now shows every reported variant | `figures/fig_drivers.png` |
+| R1.5 (Figure 9) | The ranks figure now shows every reported variant | `figures/fig_drivers_a.png`, `figures/fig_drivers_b.png` (a single file before Revision 2) |
 
 The Morris screening now reports the gap between the two multi-criteria-tuned storage policies and the lead of the better of them over the better policy without storage.
 
@@ -92,7 +103,7 @@ Runtime (2 CPU cores): about 10–12 min for `--skip-gsa` (the preference map an
 | `src/gsa.py` | Morris screening (resumable) and preference-map evaluation |
 | `src/figures.py` | All data figures |
 | `results/` | Outputs as used in the paper: CSV files, `summary.json` (every number quoted in the text) and `tables/*.tex` (the paper's tables in LaTeX form) |
-| `figures/` | Figures 3–10 and S1–S2 as 300-dpi PNG files |
+| `figures/` | Figures 3–10 and S1–S2 as PNG files (300 dpi; Figure 10 at 600 dpi) |
 
 ## Where each table and figure comes from (revised numbering)
 
@@ -121,7 +132,7 @@ Runtime (2 CPU cores): about 10–12 min for `--skip-gsa` (the preference map an
 | Table 21 (Morris) | `tables/gsa.tex`, `gsa_morris.csv`, `gsa_indices.csv` |
 | Table 22 (conditions from the joint analysis) | `tables/joint_tree.tex`, `joint_tree_leaves.csv`, `joint_tree.txt`, `joint_mc.csv` |
 | Figures 1–2 (framework, flowchart) | schematics, not generated from data |
-| Figures 3–10 | `figures/fig_inputs.png`, `fig_hfe.png`, `fig_scores.png`, `fig_coupling.png`, `fig_robust.png`, `fig_gsa.png`, `fig_joint.png`, `fig_drivers.png` |
+| Figures 3–10 | `figures/fig_inputs.png`, `fig_hfe.png`, `fig_scores.png`, `fig_coupling.png`, `fig_robust.png`, `fig_gsa.png`, `fig_joint.png`, `fig_drivers_a.png` and `fig_drivers_b.png` (Figure 10, parts a and b) |
 | Table S1 (annual inputs) | `tables/annual_inputs.tex`, `annual_inputs.csv` |
 | Table S2 (criterion correlation) | `tables/criterion_corr.tex`, `criterion_correlation.csv` |
 | Tables S3–S5 (ranking HFEs) | `tables/hfe_t1_offpeak.tex`, `hfe_t2_midpeak.tex`, `hfe_t3_onpeak.tex` |
